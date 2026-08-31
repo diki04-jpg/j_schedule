@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f8fbfd" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <title>J 근무 달력</title>
+  <style>
+    :root{--day:#2f80ed;--night:#8e44ad;--off:#9aa4a9;--ink:#172126;--muted:#a5adb1;--accent:#20b8e9}
+    *{box-sizing:border-box} body{margin:0;background:#edf9fd;color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Noto Sans KR","Segoe UI",sans-serif}
+    button,input,select{font:inherit}.shell{min-height:100dvh;display:grid;place-items:center;padding:20px}.phone{width:min(100%,430px);min-height:min(860px,calc(100dvh - 40px));background:#fff;border-radius:38px;box-shadow:0 24px 70px #17405424;overflow:hidden;display:flex;flex-direction:column}
+    header{padding:30px 24px 12px}.top{display:flex;align-items:center;justify-content:space-between}.month-btn{border:0;background:none;font-size:21px;font-weight:700;padding:8px 0}.tools{display:flex;gap:8px}.icon{width:40px;height:40px;border:0;border-radius:14px;background:#f2f8fa;color:#47606a;font-size:18px}.weekdays,.grid{display:grid;grid-template-columns:repeat(7,1fr)}.weekdays{padding:8px 14px;color:#7d898e;font-size:12px;text-align:center}.grid{padding:0 14px;flex:1}.cell{min-height:82px;display:flex;align-items:center;justify-content:flex-start;flex-direction:column;padding-top:8px}.date{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:650;transition:.2s}.outside .date{color:#d3d7d9}.day .date{background:var(--day);color:white}.night .date{background:var(--night);color:white}.off .date{border:2px solid var(--off);color:#657176;background:white}.today .date{outline:3px solid #bdeffc;outline-offset:2px}.label{font-size:9px;margin-top:5px;color:#7b8589}.day .label{color:var(--day)}.night .label{color:var(--night)}.off .label{color:#7b8589}
+    .legend{display:flex;justify-content:center;gap:18px;padding:10px 16px 18px;font-size:12px;color:#657176}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}.settings{position:fixed;inset:0;background:#10232d66;display:none;align-items:flex-end;justify-content:center;padding:16px;z-index:5}.settings.open{display:flex}.panel{width:min(100%,430px);background:white;border-radius:28px;padding:24px;box-shadow:0 18px 60px #0003}.panel h2{margin:0 0 18px}.field{display:grid;gap:7px;margin:14px 0}.field label{font-size:13px;color:#68767b}.field input,.field select{width:100%;padding:13px 14px;border:1px solid #dce4e7;border-radius:14px;background:#fbfdfe}.save{width:100%;border:0;border-radius:16px;padding:14px;background:var(--accent);color:white;font-weight:750;margin-top:10px}.hint{font-size:12px;line-height:1.55;color:#7b878b}.footer{display:flex;justify-content:space-around;border-top:1px solid #eef2f3;padding:14px 20px calc(14px + env(safe-area-inset-bottom));color:#c2c8cb}.footer strong{color:var(--accent)}
+    @media(max-width:470px){.shell{padding:0}.phone{border-radius:0;min-height:100dvh}.cell{min-height:72px}}
+  </style>
+</head>
+<body>
+  <main class="shell"><section class="phone" aria-label="J 근무 달력">
+    <header><div class="top"><button class="month-btn" id="monthTitle"></button><div class="tools"><button class="icon" id="todayBtn" aria-label="오늘">◎</button><button class="icon" id="settingsBtn" aria-label="설정">⚙</button></div></div></header>
+    <div class="weekdays"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
+    <div class="grid" id="calendar"></div>
+    <div class="legend"><span><i class="dot" style="background:var(--day)"></i>주간</span><span><i class="dot" style="background:var(--night)"></i>야간</span><span><i class="dot" style="border:2px solid var(--off)"></i>휴무</span></div>
+    <nav class="footer"><strong>달력</strong><span>근무표</span><span>설정</span></nav>
+  </section></main>
+  <div class="settings" id="settings"><section class="panel" role="dialog" aria-modal="true"><h2>근무 기준 설정</h2>
+    <div class="field"><label for="referenceDate">근무 기준일</label><input id="referenceDate" type="date" /></div>
+    <div class="field"><label for="referenceStage">기준일 근무단계</label><select id="referenceStage"><option value="0">주간 1일차</option><option value="1">주간 2일차</option><option value="2">휴무 1일차</option><option value="3">휴무 2일차</option><option value="4">야간 1일차</option><option value="5">야간 2일차</option><option value="6">휴무 1일차 (야간 후)</option><option value="7">휴무 2일차 (야간 후)</option></select></div>
+    <p class="hint">주간 2일 → 휴무 2일 → 야간 2일 → 휴무 2일의 8일 주기로 모든 날짜를 계산합니다.</p><button class="save" id="saveBtn">저장하고 달력 적용</button>
+  </section></div>
+  <script>
+    const cycle=['day','day','off','off','night','night','off','off'];
+    const labels={day:'주',night:'야',off:'휴'};
+    const state={view:new Date(),ref:localStorage.getItem('shiftRef')||'2026-08-28',stage:Number(localStorage.getItem('shiftStage')??1)};
+    const pad=n=>String(n).padStart(2,'0');
+    const localDate=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+    const dayDiff=(a,b)=>Math.round((Date.UTC(a.getFullYear(),a.getMonth(),a.getDate())-Date.UTC(b.getFullYear(),b.getMonth(),b.getDate()))/86400000);
+    function shiftFor(date){const i=((state.stage+dayDiff(date,localDate(state.ref)))%8+8)%8;return cycle[i]}
+    function render(){const y=state.view.getFullYear(),m=state.view.getMonth();monthTitle.textContent=`${y}년 ${m+1}월⌄`;calendar.innerHTML='';const first=new Date(y,m,1);const start=new Date(y,m,1-first.getDay());const today=new Date();for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);const outside=d.getMonth()!==m;const shift=shiftFor(d);const el=document.createElement('button');el.type='button';el.className=`cell ${outside?'outside':shift} ${d.toDateString()===today.toDateString()?'today':''}`;el.style.border=0;el.style.background='transparent';el.innerHTML=`<span class="date">${d.getDate()}</span>${outside?'':`<span class="label">${labels[shift]}</span>`}`;calendar.appendChild(el)}}
+    function changeMonth(delta){state.view=new Date(state.view.getFullYear(),state.view.getMonth()+delta,1);render()}
+    monthTitle.onclick=()=>changeMonth(1);let x=0;calendar.addEventListener('touchstart',e=>x=e.touches[0].clientX,{passive:true});calendar.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-x;if(Math.abs(dx)>50)changeMonth(dx<0?1:-1)},{passive:true});
+    todayBtn.onclick=()=>{state.view=new Date();render()};settingsBtn.onclick=()=>{referenceDate.value=state.ref;referenceStage.value=state.stage;settings.classList.add('open')};settings.onclick=e=>{if(e.target===settings)settings.classList.remove('open')};saveBtn.onclick=()=>{state.ref=referenceDate.value||state.ref;state.stage=Number(referenceStage.value);localStorage.setItem('shiftRef',state.ref);localStorage.setItem('shiftStage',state.stage);settings.classList.remove('open');render()};render();
+    if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js');
+  </script>
+</body></html>
